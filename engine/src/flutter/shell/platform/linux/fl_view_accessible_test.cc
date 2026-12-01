@@ -314,6 +314,32 @@ TEST_F(FlViewAccessibleTest, MoveChild) {
   EXPECT_EQ(fl_atspi_accessible_get_parent(Node(3)), Node(2));
 }
 
+TEST_F(FlViewAccessibleTest, ReorderChildren) {
+  TestNode root(0, {1, 2, 3});
+  TestNode a(1);
+  TestNode b(2);
+  TestNode c(3);
+  Apply({&root, &a, &b, &c});
+  ClearEvents();
+
+  root.children = {3, 2, 1};
+  Apply({&root});
+  EXPECT_EQ(Events(), (std::vector<std::string>{"/w/0 ChildrenChanged:remove 2",
+                                                "/w/0 ChildrenChanged:add 0",
+                                                "/w/0 ChildrenChanged:remove 2",
+                                                "/w/0 ChildrenChanged:add 1"}));
+  EXPECT_EQ(fl_atspi_accessible_get_child(Node(0), 0), Node(3));
+  EXPECT_EQ(fl_atspi_accessible_get_child(Node(0), 1), Node(2));
+  EXPECT_EQ(fl_atspi_accessible_get_child(Node(0), 2), Node(1));
+  EXPECT_EQ(fl_atspi_accessible_get_index_in_parent(Node(1)), 2);
+  ClearEvents();
+
+  root.children = {4, 3, 2, 1};
+  TestNode d(4);
+  Apply({&root, &d});
+  EXPECT_EQ(Events(), std::vector<std::string>{"/w/0 ChildrenChanged:add 0"});
+}
+
 TEST_F(FlViewAccessibleTest, Focus) {
   TestNode root(0, {1, 2});
   TestNode a(1);

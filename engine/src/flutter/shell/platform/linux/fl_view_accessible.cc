@@ -171,11 +171,35 @@ static void emit_changes(FlViewAccessible* self,
                          Snapshot* old) {
   FlAtspiAccessible* accessible = FL_ATSPI_ACCESSIBLE(node);
 
+  // Children that were removed have already been reported, so the remaining
+  // old children are moved and new children inserted to match the new order.
   GArray* children = fl_accessible_node_get_child_ids(node);
+  g_autoptr(GArray) current = g_array_new(FALSE, FALSE, sizeof(int32_t));
+  for (guint i = 0; i < old->children->len; i++) {
+    int32_t child_id = g_array_index(old->children, int32_t, i);
+    if (array_contains(children, child_id)) {
+      g_array_append_val(current, child_id);
+    }
+  }
   for (guint i = 0; i < children->len; i++) {
     int32_t child_id = g_array_index(children, int32_t, i);
+    if (i < current->len && g_array_index(current, int32_t, i) == child_id) {
+      continue;
+    }
     FlAccessibleNode* child = fl_view_accessible_lookup_node(self, child_id);
-    if (!array_contains(old->children, child_id) && child != nullptr) {
+    for (guint j = i + 1; j < current->len; j++) {
+      if (g_array_index(current, int32_t, j) == child_id) {
+        if (child != nullptr) {
+          fl_atspi_application_emit_children_changed(
+              self->application, accessible, FALSE, j,
+              FL_ATSPI_ACCESSIBLE(child));
+        }
+        g_array_remove_index(current, j);
+        break;
+      }
+    }
+    g_array_insert_val(current, i, child_id);
+    if (child != nullptr) {
       fl_atspi_application_emit_children_changed(
           self->application, accessible, TRUE, i, FL_ATSPI_ACCESSIBLE(child));
     }
